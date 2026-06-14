@@ -26,7 +26,6 @@ builder.Services.AddMassTransit(x =>
 
         cfg.ReceiveEndpoint("shipment-queue", e =>
         {
-            e.ConfigureResilience();
             e.ConfigureConsumer<CreateShipmentConsumer>(context);
         });
     });
@@ -50,16 +49,34 @@ public class CreateShipmentConsumer : IConsumer<CreateShipment>
         _logger.LogInformation("[Shipment] Received CreateShipment for Order {OrderId}, Address: {Address}",
             context.Message.OrderId, context.Message.Address);
 
-        if (ChaosHelper.ShouldFail(ChaosHelper.ShipmentFailureRate))
+        try
         {
-            _logger.LogWarning("[Shipment] Chaos: random failure for Order {OrderId}", context.Message.OrderId);
-            throw new NetworkException($"Chaos: Simulated shipment provider failure for Order {context.Message.OrderId}.");
+            if (ChaosHelper.ShouldFail(ChaosHelper.ShipmentFailureRate))
+            {
+                _logger.LogWarning("[Shipment] Chaos: random failure for Order {OrderId}", context.Message.OrderId);
+                throw new NetworkException($"Chaos: Simulated shipment provider failure for Order {context.Message.OrderId}.");
+            }
+
+            _logger.LogDebug("[Shipment] Simulating shipping provider API call for Order {OrderId}", context.Message.OrderId);
+            await DelayHelper.SimulateRandomDelay(5, 15, context.CancellationToken);
+
+            _logger.LogInformation("[Shipment] Shipment created for Order {OrderId}", context.Message.OrderId);
+            await context.Publish(new ShipmentCreated(context.Message.OrderId));
         }
-
-        _logger.LogDebug("[Shipment] Simulating shipping provider API call for Order {OrderId}", context.Message.OrderId);
-        await DelayHelper.SimulateRandomDelay(5, 15, context.CancellationToken);
-
-        _logger.LogInformation("[Shipment] Shipment created for Order {OrderId}", context.Message.OrderId);
-        await context.Publish(new ShipmentCreated(context.Message.OrderId));
+        catch (NetworkException ex)
+        {
+            _logger.LogWarning(ex, "[Shipment] Network failure for Order {OrderId}", context.Message.OrderId);
+            await context.Publish(new ShipmentFailed(context.Message.OrderId, ex.Message));
+        }
+        catch (TimeoutException ex)
+        {
+            _logger.LogWarning(ex, "[Shipment] Timeout for Order {OrderId}", context.Message.OrderId);
+            await context.Publish(new ShipmentFailed(context.Message.OrderId, ex.Message));
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "[Shipment] Carrier API error for Order {OrderId}", context.Message.OrderId);
+            await context.Publish(new ShipmentFailed(context.Message.OrderId, ex.Message));
+        }
     }
 }

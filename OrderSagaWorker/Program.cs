@@ -12,7 +12,10 @@ builder.Logging.AddSerilog(new LoggerConfiguration()
 
 builder.Services.AddMassTransit(x =>
 {
-    x.AddSagaStateMachine<OrderSagaStateMachine, OrderSagaState>()
+    x.AddSagaStateMachine<OrderSagaStateMachine, OrderSagaState>(option =>
+    {
+        option.ConcurrentMessageLimit = 2;
+    })
         .MongoDbRepository(r =>
         {
             var mongoConfig = builder.Configuration.GetSection("MongoDb");

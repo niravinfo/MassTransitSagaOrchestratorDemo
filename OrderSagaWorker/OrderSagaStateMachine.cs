@@ -133,6 +133,7 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
                 .Finalize()
         );
 
-        SetCompletedWhenFinalized();
+        // Note: We commented out SetCompletedWhenFinalized to allow the saga to remain in the Cancelled state for auditing and troubleshooting purposes.
+        //SetCompletedWhenFinalized();
     }
 }
