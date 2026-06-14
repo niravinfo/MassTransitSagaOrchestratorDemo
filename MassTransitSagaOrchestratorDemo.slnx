@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Packages.props" />
+  </Folder>
+  <Project Path="InventoryService/InventoryService.csproj" />
+  <Project Path="NotificationService/NotificationService.csproj" />
+  <Project Path="OrderApi/OrderApi.csproj" />
+  <Project Path="OrderSagaWorker/OrderSagaWorker.csproj" />
+  <Project Path="PaymentService/PaymentService.csproj" />
+  <Project Path="Shared/Shared.csproj" />
+  <Project Path="ShipmentService/ShipmentService.csproj" />
+</Solution>
