@@ -30,6 +30,8 @@ builder.Services.AddMassTransit(x =>
             e.ConfigureConsumer<ProcessPaymentConsumer>(context);
         });
     });
+
+    x.DisableUsageTelemetry();
 });
 
 builder.Build().Run();
@@ -56,6 +58,12 @@ public class ProcessPaymentConsumer : IConsumer<ProcessPayment>
             _logger.LogWarning("[Payment] Payment declined for Order {OrderId}: Amount {Amount:C} exceeds limit",
                 context.Message.OrderId, context.Message.Amount);
             throw new PaymentDeclinedException("Payment declined: Amount exceeds limit.");
+        }
+
+        if (ChaosHelper.ShouldFail(ChaosHelper.PaymentFailureRate))
+        {
+            _logger.LogWarning("[Payment] Chaos: randomly failing with PaymentDeclinedException for Order {OrderId}", context.Message.OrderId);
+            throw new PaymentDeclinedException($"Chaos: Payment randomly declined for Order {context.Message.OrderId}.");
         }
 
         _logger.LogInformation("[Payment] Payment processed successfully for Order {OrderId}", context.Message.OrderId);

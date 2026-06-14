@@ -32,6 +32,8 @@ builder.Services.AddMassTransit(x =>
             e.ConfigureConsumer<ReleaseInventoryConsumer>(context);
         });
     });
+
+    x.DisableUsageTelemetry();
 });
 
 builder.Build().Run();
@@ -60,6 +62,20 @@ public class ReserveInventoryConsumer : IConsumer<ReserveInventory>
         {
             _logger.LogWarning("[Inventory] Simulated network timeout for Product {ProductId}", context.Message.ProductId);
             throw new NetworkException("Simulated network timeout");
+        }
+
+        if (ChaosHelper.ShouldFail(ChaosHelper.InventoryFailureRate))
+        {
+            if (ChaosHelper.ShouldFail(0.5))
+            {
+                _logger.LogWarning("[Inventory] Chaos: randomly failing with InventoryOutOfStockException for Order {OrderId}", context.Message.OrderId);
+                throw new InventoryOutOfStockException($"Chaos: Product {context.Message.ProductId} randomly out of stock.");
+            }
+            else
+            {
+                _logger.LogWarning("[Inventory] Chaos: randomly failing with NetworkException for Order {OrderId}", context.Message.OrderId);
+                throw new NetworkException($"Chaos: Simulated network timeout for Order {context.Message.OrderId}");
+            }
         }
 
         _logger.LogDebug("[Inventory] Simulating DB call to reserve inventory for Order {OrderId}", context.Message.OrderId);

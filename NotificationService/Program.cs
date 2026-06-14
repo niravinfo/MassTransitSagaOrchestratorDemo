@@ -29,6 +29,8 @@ builder.Services.AddMassTransit(x =>
             e.ConfigureConsumer<SendNotificationConsumer>(context);
         });
     });
+
+    x.DisableUsageTelemetry();
 });
 
 builder.Build().Run();

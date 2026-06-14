@@ -19,6 +19,7 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
     public Event<PaymentProcessed> PaymentProcessedEvent { get; private set; } = null!;
     public Event<PaymentFailed> PaymentFailedEvent { get; private set; } = null!;
     public Event<ShipmentCreated> ShipmentCreatedEvent { get; private set; } = null!;
+    public Event<ShipmentFailed> ShipmentFailedEvent { get; private set; } = null!;
 
     public OrderSagaStateMachine(ILogger<OrderSagaStateMachine> logger)
     {
@@ -32,6 +33,7 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
         Event(() => PaymentProcessedEvent, x => x.CorrelateById(m => m.Message.OrderId));
         Event(() => PaymentFailedEvent, x => x.CorrelateById(m => m.Message.OrderId));
         Event(() => ShipmentCreatedEvent, x => x.CorrelateById(m => m.Message.OrderId));
+        Event(() => ShipmentFailedEvent, x => x.CorrelateById(m => m.Message.OrderId));
 
         Initially(
             When(OrderSubmittedEvent)
@@ -104,7 +106,18 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
                         context.Saga.CorrelationId, nameof(Completed));
                 })
                 .Publish(context => new SendNotification(context.Saga.CorrelationId, "Your order has been shipped!", false))
-                .TransitionTo(Completed)
+                .TransitionTo(Completed),
+            When(ShipmentFailedEvent)
+                .Then(context =>
+                {
+                    context.Saga.UpdatedAt = DateTime.UtcNow;
+                    _logger.LogWarning("[Saga] Shipment failed for Order {OrderId}. Reason: {Reason}. Compensating: releasing inventory.",
+                        context.Saga.CorrelationId, context.Message.Reason);
+                })
+                .Publish(context => new ReleaseInventory(context.Saga.CorrelationId, context.Saga.ProductId, context.Saga.Quantity))
+                .Publish(context => new CancelOrder(context.Saga.CorrelationId, context.Message.Reason))
+                .Publish(context => new SendNotification(context.Saga.CorrelationId, $"Shipment Failed: {context.Message.Reason}. Order Cancelled.", true))
+                .Finalize()
         );
 
         SetCompletedWhenFinalized();

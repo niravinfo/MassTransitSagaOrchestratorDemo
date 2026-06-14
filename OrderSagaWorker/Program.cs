@@ -35,6 +35,8 @@ builder.Services.AddMassTransit(x =>
             e.ConfigureSaga<OrderSagaState>(context);
         });
     });
+
+    x.DisableUsageTelemetry();
 });
 
 var host = builder.Build();

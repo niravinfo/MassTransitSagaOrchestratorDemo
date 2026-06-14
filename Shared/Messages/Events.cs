@@ -6,3 +6,4 @@ public record InventoryOutOfStock(Guid OrderId, string Reason);
 public record PaymentProcessed(Guid OrderId);
 public record PaymentFailed(Guid OrderId, string Reason);
 public record ShipmentCreated(Guid OrderId);
+public record ShipmentFailed(Guid OrderId, string Reason);
