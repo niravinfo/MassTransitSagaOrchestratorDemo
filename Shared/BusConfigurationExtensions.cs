@@ -24,7 +24,5 @@ public static class BusConfigurationExtensions
             r.Ignore<InventoryOutOfStockException>();
             r.Ignore<PaymentDeclinedException>();
         });
-
-        cfg.UseScheduledRedelivery(r => r.Intervals(TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15)));
     }
 }

@@ -50,14 +50,14 @@ public class CreateShipmentConsumer : IConsumer<CreateShipment>
         _logger.LogInformation("[Shipment] Received CreateShipment for Order {OrderId}, Address: {Address}",
             context.Message.OrderId, context.Message.Address);
 
-        _logger.LogDebug("[Shipment] Simulating shipping provider API call for Order {OrderId}", context.Message.OrderId);
-        await DelayHelper.SimulateRandomDelay(5, 15, context.CancellationToken);
-
         if (ChaosHelper.ShouldFail(ChaosHelper.ShipmentFailureRate))
         {
             _logger.LogWarning("[Shipment] Chaos: random failure for Order {OrderId}", context.Message.OrderId);
             throw new NetworkException($"Chaos: Simulated shipment provider failure for Order {context.Message.OrderId}.");
         }
+
+        _logger.LogDebug("[Shipment] Simulating shipping provider API call for Order {OrderId}", context.Message.OrderId);
+        await DelayHelper.SimulateRandomDelay(5, 15, context.CancellationToken);
 
         _logger.LogInformation("[Shipment] Shipment created for Order {OrderId}", context.Message.OrderId);
         await context.Publish(new ShipmentCreated(context.Message.OrderId));

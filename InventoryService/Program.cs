@@ -54,7 +54,7 @@ public class ReserveInventoryConsumer : IConsumer<ReserveInventory>
 
         if (context.Message.ProductId == "OUTOFSTOCK")
         {
-            _logger.LogWarning("[Inventory] Product {ProductId} is out of stock, throwing exception", context.Message.ProductId);
+            _logger.LogWarning("[Inventory] Product {ProductId} is out of stock", context.Message.ProductId);
             throw new InventoryOutOfStockException($"Product {context.Message.ProductId} is out of stock.");
         }
 
