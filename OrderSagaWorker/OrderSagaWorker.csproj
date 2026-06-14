@@ -6,6 +6,9 @@
     <UserSecretsId>dotnet-OrderSagaWorker-28b5d3cc-dcfb-4fda-84d1-d5165e93e09b</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Shared\Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="MassTransit" />
     <PackageReference Include="MassTransit.MongoDb" />
     <PackageReference Include="MassTransit.RabbitMQ" />

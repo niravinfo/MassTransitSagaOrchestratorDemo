@@ -6,6 +6,9 @@
     <UserSecretsId>dotnet-ShipmentService-612c2764-359a-4d86-bf29-fb1db5e10a8c</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Shared\Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="MassTransit" />
     <PackageReference Include="MassTransit.MongoDb" />
     <PackageReference Include="MassTransit.RabbitMQ" />

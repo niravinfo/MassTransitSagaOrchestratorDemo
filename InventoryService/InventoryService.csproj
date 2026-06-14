@@ -6,6 +6,9 @@
     <UserSecretsId>dotnet-InventoryService-fdfa2d23-d569-4d1e-94ee-45a06f895956</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Shared\Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="MassTransit" />
     <PackageReference Include="MassTransit.MongoDb" />
     <PackageReference Include="MassTransit.RabbitMQ" />

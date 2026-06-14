@@ -6,6 +6,9 @@
     <UserSecretsId>dotnet-NotificationService-4a3be94f-d097-40dd-86d5-a3d88edf4ab7</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Shared\Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="MassTransit" />
     <PackageReference Include="MassTransit.MongoDb" />
     <PackageReference Include="MassTransit.RabbitMQ" />

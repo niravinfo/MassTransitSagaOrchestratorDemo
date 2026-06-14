@@ -1,7 +1,64 @@
-using PaymentService;
+using MassTransit;
+using Serilog;
+using Shared;
+using Shared.Exceptions;
+using Shared.Messages;
 
 var builder = Host.CreateApplicationBuilder(args);
-builder.Services.AddHostedService<Worker>();
 
-var host = builder.Build();
-host.Run();
+builder.Logging.ClearProviders();
+builder.Logging.AddSerilog(new LoggerConfiguration()
+    .ReadFrom.Configuration(builder.Configuration)
+    .CreateLogger(), dispose: true);
+
+builder.Services.AddMassTransit(x =>
+{
+    x.AddConsumer<ProcessPaymentConsumer>();
+
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        var rabbitConfig = context.GetRequiredService<IConfiguration>().GetSection("RabbitMq");
+        cfg.Host(rabbitConfig["Host"] ?? "localhost", "/", h =>
+        {
+            h.Username(rabbitConfig["Username"] ?? "guest");
+            h.Password(rabbitConfig["Password"] ?? "guest");
+        });
+
+        cfg.ReceiveEndpoint("payment-queue", e =>
+        {
+            e.ConfigureResilience();
+            e.ConfigureConsumer<ProcessPaymentConsumer>(context);
+        });
+    });
+});
+
+builder.Build().Run();
+
+public class ProcessPaymentConsumer : IConsumer<ProcessPayment>
+{
+    private readonly ILogger<ProcessPaymentConsumer> _logger;
+
+    public ProcessPaymentConsumer(ILogger<ProcessPaymentConsumer> logger)
+    {
+        _logger = logger;
+    }
+
+    public async Task Consume(ConsumeContext<ProcessPayment> context)
+    {
+        _logger.LogInformation("[Payment] Received ProcessPayment for Order {OrderId}, Amount: {Amount:C}",
+            context.Message.OrderId, context.Message.Amount);
+
+        _logger.LogDebug("[Payment] Simulating payment gateway API call for Order {OrderId}", context.Message.OrderId);
+        await DelayHelper.SimulateRandomDelay(5, 15, context.CancellationToken);
+
+        if (context.Message.Amount > 1000)
+        {
+            _logger.LogWarning("[Payment] Payment declined for Order {OrderId}: Amount {Amount:C} exceeds limit",
+                context.Message.OrderId, context.Message.Amount);
+            throw new PaymentDeclinedException("Payment declined: Amount exceeds limit.");
+        }
+
+        _logger.LogInformation("[Payment] Payment processed successfully for Order {OrderId}", context.Message.OrderId);
+        await context.Publish(new PaymentProcessed(context.Message.OrderId));
+    }
+}

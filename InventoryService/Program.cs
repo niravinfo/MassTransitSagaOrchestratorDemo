@@ -1,7 +1,90 @@
-using InventoryService;
+using MassTransit;
+using Serilog;
+using Shared;
+using Shared.Exceptions;
+using Shared.Messages;
 
 var builder = Host.CreateApplicationBuilder(args);
-builder.Services.AddHostedService<Worker>();
 
-var host = builder.Build();
-host.Run();
+builder.Logging.ClearProviders();
+builder.Logging.AddSerilog(new LoggerConfiguration()
+    .ReadFrom.Configuration(builder.Configuration)
+    .CreateLogger(), dispose: true);
+
+builder.Services.AddMassTransit(x =>
+{
+    x.AddConsumer<ReserveInventoryConsumer>();
+    x.AddConsumer<ReleaseInventoryConsumer>();
+
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        var rabbitConfig = context.GetRequiredService<IConfiguration>().GetSection("RabbitMq");
+        cfg.Host(rabbitConfig["Host"] ?? "localhost", "/", h =>
+        {
+            h.Username(rabbitConfig["Username"] ?? "guest");
+            h.Password(rabbitConfig["Password"] ?? "guest");
+        });
+
+        cfg.ReceiveEndpoint("inventory-queue", e =>
+        {
+            e.ConfigureResilience();
+            e.ConfigureConsumer<ReserveInventoryConsumer>(context);
+            e.ConfigureConsumer<ReleaseInventoryConsumer>(context);
+        });
+    });
+});
+
+builder.Build().Run();
+
+public class ReserveInventoryConsumer : IConsumer<ReserveInventory>
+{
+    private readonly ILogger<ReserveInventoryConsumer> _logger;
+
+    public ReserveInventoryConsumer(ILogger<ReserveInventoryConsumer> logger)
+    {
+        _logger = logger;
+    }
+
+    public async Task Consume(ConsumeContext<ReserveInventory> context)
+    {
+        _logger.LogInformation("[Inventory] Received ReserveInventory for Order {OrderId}, Product: {ProductId}, Qty: {Quantity}",
+            context.Message.OrderId, context.Message.ProductId, context.Message.Quantity);
+
+        if (context.Message.ProductId == "OUTOFSTOCK")
+        {
+            _logger.LogWarning("[Inventory] Product {ProductId} is out of stock, throwing exception", context.Message.ProductId);
+            throw new InventoryOutOfStockException($"Product {context.Message.ProductId} is out of stock.");
+        }
+
+        if (context.Message.ProductId == "FLAKY")
+        {
+            _logger.LogWarning("[Inventory] Simulated network timeout for Product {ProductId}", context.Message.ProductId);
+            throw new NetworkException("Simulated network timeout");
+        }
+
+        _logger.LogDebug("[Inventory] Simulating DB call to reserve inventory for Order {OrderId}", context.Message.OrderId);
+        await DelayHelper.SimulateRandomDelay(5, 15, context.CancellationToken);
+
+        _logger.LogInformation("[Inventory] Inventory reserved successfully for Order {OrderId}", context.Message.OrderId);
+        await context.Publish(new InventoryReserved(context.Message.OrderId));
+    }
+}
+
+public class ReleaseInventoryConsumer : IConsumer<ReleaseInventory>
+{
+    private readonly ILogger<ReleaseInventoryConsumer> _logger;
+
+    public ReleaseInventoryConsumer(ILogger<ReleaseInventoryConsumer> logger)
+    {
+        _logger = logger;
+    }
+
+    public async Task Consume(ConsumeContext<ReleaseInventory> context)
+    {
+        _logger.LogInformation("[Inventory] Releasing {Quantity} of {ProductId} for Order {OrderId}",
+            context.Message.Quantity, context.Message.ProductId, context.Message.OrderId);
+
+        _logger.LogDebug("[Inventory] Simulating DB call to release inventory for Order {OrderId}", context.Message.OrderId);
+        await DelayHelper.SimulateRandomDelay(5, 15, context.CancellationToken);
+    }
+}
