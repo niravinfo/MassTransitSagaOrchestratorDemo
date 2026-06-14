@@ -43,6 +43,7 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
                     context.Saga.Quantity = context.Message.Quantity;
                     context.Saga.Amount = context.Message.Amount;
                     context.Saga.Address = context.Message.Address;
+                    context.Saga.OrderStatus = "Submitted";
                     context.Saga.CreatedAt = DateTime.UtcNow;
                     context.Saga.UpdatedAt = DateTime.UtcNow;
                     _logger.LogInformation("[Saga] Order {OrderId} submitted. Product: {ProductId}, Qty: {Qty}, Amount: {Amount:C}. Publishing ReserveInventory.",
@@ -56,6 +57,7 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
             When(InventoryReservedEvent)
                 .Then(context =>
                 {
+                    context.Saga.OrderStatus = "Processing";
                     context.Saga.UpdatedAt = DateTime.UtcNow;
                     _logger.LogInformation("[Saga] Inventory reserved for Order {OrderId}. Transitioning to {State}. Publishing ProcessPayment.",
                         context.Saga.CorrelationId, nameof(InventoryReservedState));
@@ -65,12 +67,15 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
             When(InventoryOutOfStockEvent)
                 .Then(context =>
                 {
+                    context.Saga.OrderStatus = "Cancelled";
+                    context.Saga.FailureReason = context.Message.Reason;
                     context.Saga.UpdatedAt = DateTime.UtcNow;
                     _logger.LogWarning("[Saga] Inventory out of stock for Order {OrderId}. Reason: {Reason}. Compensating.",
                         context.Saga.CorrelationId, context.Message.Reason);
                 })
                 .Publish(context => new CancelOrder(context.Saga.CorrelationId, context.Message.Reason))
                 .Publish(context => new SendNotification(context.Saga.CorrelationId, $"Order Cancelled: {context.Message.Reason}", true))
+                .TransitionTo(Cancelled)
                 .Finalize()
         );
 
@@ -78,6 +83,7 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
             When(PaymentProcessedEvent)
                 .Then(context =>
                 {
+                    context.Saga.OrderStatus = "Processing";
                     context.Saga.UpdatedAt = DateTime.UtcNow;
                     _logger.LogInformation("[Saga] Payment processed for Order {OrderId}. Transitioning to {State}. Publishing CreateShipment.",
                         context.Saga.CorrelationId, nameof(PaymentProcessedState));
@@ -87,6 +93,8 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
             When(PaymentFailedEvent)
                 .Then(context =>
                 {
+                    context.Saga.OrderStatus = "Cancelled";
+                    context.Saga.FailureReason = context.Message.Reason;
                     context.Saga.UpdatedAt = DateTime.UtcNow;
                     _logger.LogWarning("[Saga] Payment failed for Order {OrderId}. Reason: {Reason}. Compensating: releasing inventory.",
                         context.Saga.CorrelationId, context.Message.Reason);
@@ -94,6 +102,7 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
                 .Publish(context => new ReleaseInventory(context.Saga.CorrelationId, context.Saga.ProductId, context.Saga.Quantity))
                 .Publish(context => new CancelOrder(context.Saga.CorrelationId, context.Message.Reason))
                 .Publish(context => new SendNotification(context.Saga.CorrelationId, $"Payment Failed: {context.Message.Reason}. Order Cancelled.", true))
+                .TransitionTo(Cancelled)
                 .Finalize()
         );
 
@@ -101,6 +110,7 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
             When(ShipmentCreatedEvent)
                 .Then(context =>
                 {
+                    context.Saga.OrderStatus = "Completed";
                     context.Saga.UpdatedAt = DateTime.UtcNow;
                     _logger.LogInformation("[Saga] Shipment created for Order {OrderId}. Transitioning to {State}. Publishing SendNotification.",
                         context.Saga.CorrelationId, nameof(Completed));
@@ -110,6 +120,8 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
             When(ShipmentFailedEvent)
                 .Then(context =>
                 {
+                    context.Saga.OrderStatus = "Cancelled";
+                    context.Saga.FailureReason = context.Message.Reason;
                     context.Saga.UpdatedAt = DateTime.UtcNow;
                     _logger.LogWarning("[Saga] Shipment failed for Order {OrderId}. Reason: {Reason}. Compensating: releasing inventory.",
                         context.Saga.CorrelationId, context.Message.Reason);
@@ -117,6 +129,7 @@ public class OrderSagaStateMachine : MassTransitStateMachine<OrderSagaState>
                 .Publish(context => new ReleaseInventory(context.Saga.CorrelationId, context.Saga.ProductId, context.Saga.Quantity))
                 .Publish(context => new CancelOrder(context.Saga.CorrelationId, context.Message.Reason))
                 .Publish(context => new SendNotification(context.Saga.CorrelationId, $"Shipment Failed: {context.Message.Reason}. Order Cancelled.", true))
+                .TransitionTo(Cancelled)
                 .Finalize()
         );
 

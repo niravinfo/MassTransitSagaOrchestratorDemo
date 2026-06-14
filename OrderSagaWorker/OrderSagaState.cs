@@ -12,6 +12,8 @@ public class OrderSagaState : SagaStateMachineInstance, ISagaVersion
     public int Quantity { get; set; }
     public decimal Amount { get; set; }
     public string Address { get; set; } = null!;
+    public string OrderStatus { get; set; } = null!;
+    public string? FailureReason { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

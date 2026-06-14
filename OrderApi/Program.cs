@@ -115,10 +115,12 @@ app.MapGet("/orders/{orderId:guid}", async (Guid orderId, MongoClient mongoClien
     {
         OrderId = document["_id"].AsGuid,
         CurrentState = document["CurrentState"].AsString,
-        ProductId = document.Contains("ProductId") ? document["ProductId"].AsString : "",
+        OrderStatus = document.Contains("OrderStatus") ? document["OrderStatus"].AsString : string.Empty,
+        FailureReason = document.Contains("FailureReason") && !document["FailureReason"].IsBsonNull ? document["FailureReason"].AsString : null,
+        ProductId = document.Contains("ProductId") ? document["ProductId"].AsString : string.Empty,
         Quantity = document.Contains("Quantity") ? document["Quantity"].AsInt32 : 0,
         Amount = document.Contains("Amount") ? document["Amount"].ToDecimal() : 0,
-        Address = document.Contains("Address") ? document["Address"].AsString : "",
+        Address = document.Contains("Address") ? document["Address"].AsString : string.Empty,
         CreatedAt = document.Contains("CreatedAt") ? document["CreatedAt"].ToUniversalTime() : DateTime.MinValue,
         UpdatedAt = document.Contains("UpdatedAt") ? document["UpdatedAt"].ToUniversalTime() : DateTime.MinValue
     };
@@ -135,6 +137,8 @@ public class OrderStatusResponse
 {
     public Guid OrderId { get; set; }
     public string CurrentState { get; set; } = null!;
+    public string OrderStatus { get; set; } = null!;
+    public string? FailureReason { get; set; }
     public string ProductId { get; set; } = null!;
     public int Quantity { get; set; }
     public decimal Amount { get; set; }
